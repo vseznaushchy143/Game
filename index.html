@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8">
+<title>Пепельный Завет</title>
+<meta name="claude:search" content="Тёмное фэнтези 3D RPG в духе Dark Souls: открытый мир Вальдмор, четыре босса, парирование, перекаты, руны, костры, NPC с озвучкой и три концовки. Управление клавиатурой, мышью или сенсорным экраном.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+:root{--fg:#e8e0d2;--gold:#c9a45e;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0b0e;color:var(--fg);font:14px Georgia,serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+.p{background:rgba(14,15,20,.93);border:1px solid rgba(176,144,88,.45)}
+button{background:#1b1d24;border:1px solid rgba(176,144,88,.55);color:var(--fg);padding:8px 14px;font:inherit;cursor:pointer;pointer-events:auto}
+button.r{background:linear-gradient(#7e2022,#531214);border-color:var(--gold)}
+#title{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:center;padding:32px 8vw;background:radial-gradient(circle at 75% 40%,rgba(110,40,24,.4),transparent 50%),#090a0d}
+#title h1{font-size:clamp(30px,6vw,64px);letter-spacing:.08em;font-weight:400}
+#title p{margin:12px 0 22px;color:#afa696;max-width:520px;line-height:1.5}
+#title div{display:flex;gap:10px;flex-wrap:wrap}
+#hint{margin-top:26px;font-size:12px;color:#8c8477;max-width:620px;line-height:1.6}
+#hud{position:fixed;inset:0;z-index:20;pointer-events:none;display:none}
+.bar{height:11px;width:min(210px,46vw);background:#141519;border:1px solid rgba(168,139,84,.4);margin-bottom:4px;overflow:hidden}
+.bar i{display:block;height:100%}
+#tl{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:12px}
+#tc{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);text-align:center;width:34vw;min-width:150px;text-shadow:0 2px 6px #000}
+#tr{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;display:flex;gap:5px}
+#tr button,#tl button{padding:5px 9px;font-size:12px}
+#boss{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);width:min(520px,70vw);text-align:center;display:none}
+#boss div{height:13px;border:1px solid var(--gold);background:#141214}
+#boss i{display:block;height:100%;background:#b12d2f}
+#prompt,#toast{position:absolute;left:50%;transform:translateX(-50%);padding:7px 16px;display:none;pointer-events:auto}
+#prompt{bottom:150px;cursor:pointer}#toast{top:80px;color:#e8cf9b}
+#tc div{font-size:12px;margin-top:4px}
+#touch{position:absolute;inset:0;display:none}
+#joy{position:absolute;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:rgba(16,18,24,.55);border:1.5px solid rgba(180,148,92,.5);pointer-events:auto}
+#jk{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:rgba(180,148,92,.5)}
+#acts{position:absolute;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,54px);gap:7px}
+#acts button{width:54px;height:54px;border-radius:50%;padding:0;font-size:11px;background:rgba(18,20,26,.78)}
+.modal{position:fixed;inset:0;z-index:40;background:rgba(6,7,10,.8);display:none;align-items:center;justify-content:center;padding:14px}
+.card{width:100%;max-width:520px;max-height:90vh;overflow:auto;padding:22px;text-align:center}
+.card h2{font-weight:400;letter-spacing:.1em;font-size:26px;margin-bottom:10px}
+.card p{line-height:1.55;margin-bottom:16px;color:#d8cfc0}
+.card .l{display:flex;flex-direction:column;gap:8px}
+#dlg{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(820px,94vw);max-height:80vh;overflow:auto;z-index:45;padding:16px 20px;display:none}
+#dlg b{font-size:20px;font-weight:400}#dlg small{display:block;color:#a59c8c}
+#dt{font-size:17px;line-height:1.5;margin:10px 0 12px}
+#dc{display:flex;flex-direction:column;gap:6px}#dc button{text-align:left}
+</style></head><body>
+<div id="title"><h1>ПЕПЕЛЬНЫЙ ЗАВЕТ</h1>
+<p>Хроники Вальдмора. Найдите три Печати, победите Лорда Моргрейна и решите судьбу земель.</p>
+<div><button class="r" id="bc" style="display:none">Продолжить путь</button><button class="r" id="bs">Начать путь</button></div>
+<div id="hint">WASD ходьба · ←→ или ПКМ камера · J / ЛКМ удар · K тяжёлый · Shift парирование · Пробел перекат · Q и R руны · H фляга · E действие · Esc меню</div></div>
+<div id="hud">
+<div id="tl"><div class="p" style="padding:3px 8px;margin-bottom:5px;display:inline-block">Ур. <b id="lv">1</b> · <span id="ash"></span></div>
+<div class="bar"><i id="bh" style="background:#a92d2f"></i></div><div class="bar"><i id="bst" style="background:#638b52"></i></div><div class="bar"><i id="bf" style="background:#4f7396"></i></div>
+<div style="font-size:11px;color:#b9af9f" id="wp"></div></div>
+<div id="tc"><div class="p" style="padding:3px;font-size:11px;color:#a79e8f" id="cmp"></div><div id="q"></div><div id="rg" style="color:#9c9384"></div></div>
+<div id="tr"><button id="bm">Звук</button><button id="bt">Сенсор</button><button id="bp">Пауза</button></div>
+<div id="boss"><div id="bn" style="font-size:16px;margin-bottom:3px"></div><div><i id="bb"></i></div></div>
+<div id="prompt" class="p"></div><div id="toast" class="p"></div>
+<div id="touch"><div id="joy"><div id="jk"></div></div>
+<div id="acts"><button data-a="lunge">Рывок</button><button data-a="sigil">Круг</button><button data-a="flask">Фляга</button><button data-a="use">E</button><button data-a="guard">Щит</button><button data-a="heavy">Тяж.</button><button data-a="dodge">Перекат</button><button data-a="light" style="background:rgba(128,32,34,.85)">Удар</button></div></div></div>
+<div id="dlg" class="p"><div style="display:flex;justify-content:space-between;gap:8px"><div><b id="dn"></b><small id="dti"></small></div><div><button id="dr" style="padding:4px 9px;font-size:12px">Озвучка</button> <button id="dx" style="padding:4px 9px;font-size:12px">Закрыть</button></div></div><div id="dt"></div><div id="dc"></div></div>
+<div id="mod" class="modal"><div class="p card"><h2 id="mt"></h2><p id="mb"></p><div class="l" id="ma"></div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+if(typeof THREE==='undefined'){document.body.innerHTML='<p style="padding:40px;text-align:center">Не удалось загрузить Three.js. Проверьте подключение к интернету.</p>';return}
+const T=THREE,R=Math,PI=R.PI,H=R.hypot;
+const store={g(){try{return JSON.parse(localStorage.getItem('ac2'))}catch(e){return null}},s(v){try{localStorage.setItem('ac2',JSON.stringify(v))}catch(e){}},c(){try{localStorage.removeItem('ac2')}catch(e){}}};
+/* ---- аудио ---- */
+let ac=null,mg=null,muted=false;
+function ainit(){if(ac){ac.resume&&ac.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();mg=ac.createGain();mg.gain.value=.28;mg.connect(ac.destination);
+const o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type='sawtooth';o.frequency.value=46;f.type='lowpass';f.frequency.value=110;g.gain.value=.08;o.connect(f);f.connect(g);g.connect(mg);o.start()}
+function sfx(k){if(muted||!ac)return;const t=ac.currentTime,tn=(ty,a,b,d,v)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(R.max(24,b),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(mg);o.start(t);o.stop(t+d+.02)};
+({swing:()=>tn('triangle',220,85,.14,.2),heavy:()=>tn('sawtooth',160,52,.24,.3),hit:()=>tn('sawtooth',145,42,.16,.4),parry:()=>{tn('triangle',1280,920,.4,.4);tn('sine',1940,1460,.36,.25)},block:()=>tn('square',420,190,.12,.25),hurt:()=>tn('sawtooth',120,38,.25,.44),dodge:()=>tn('sine',180,70,.16,.16),heal:()=>{tn('sine',330,520,.36,.24);tn('triangle',520,680,.4,.18)},rune:()=>tn('sawtooth',320,90,.35,.3),shrine:()=>{tn('sine',220,220,.85,.22);tn('triangle',330,330,.9,.18)}})[k]()}
+let spoken=null;
+function speak(t,p,r){spoken=[t,p,r];try{speechSynthesis.cancel();if(muted)return;const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.pitch=p;u.rate=r;const v=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().startsWith('ru'));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+function hush(){try{speechSynthesis.cancel()}catch(e){}}
+/* ---- данные ---- */
+const SH=[['sh0','Очаг Приюта',0,4],['sh1','Костёр Виселиц',-35,-18],['sh2','Пристань Топей',28,-20],['sh3','Алтарь Аббатства',-6,-42],['sh4','Камень Кургана',-34,-57],['sh5','Врата Цитадели',0,-76]].map(a=>({id:a[0],n:a[1],x:a[2],z:a[3]}));
+const RG=[['Приют Пепла',0,4,24],['Деревня Виселиц',-42,-22,26],['Утопшие Топи',44,-24,28],['Разрушенное Аббатство',-6,-54,24],['Безымянный Курган',-46,-68,24],['Пепельная Цитадель',0,-96,28]];
+const W=[['Ржавый меч Стража',22,2.7],['Клинок Утопленника',32,2.9],['Двуручник Исповедника',44,3.3],['Клинок Пепельного Завета',58,3.5]];
+const A=[['Плащ Скитальца',6,0x30333a],['Бригантина Стража',14,0x47332c],['Латы Хранителя Клятвы',24,0x2f252a]];
+const NP=[{id:'varek',n:'Старец Варек',t:'Хранитель Очага',x:-4.2,z:6.2,p:.72,r:.9,c:0x3b352a},{id:'korvus',n:'Кузнец Корвус',t:'Мастер Холодного Горна',x:5.5,z:5.2,p:.64,r:.94,c:0x452822},{id:'mara',n:'Мара-травница',t:'Последняя из Деревни',x:-30,z:-24,p:1.08,r:.92,c:0x2e3b30},{id:'isolde',n:'Сестра Изольда',t:'Летописец Аббатства',x:-11,z:-46,p:.98,r:.88,c:0x302e38}];
+const EN=[
+{id:'h1',n:'Пепельный Полый',x:-24,z:-12,hp:65,dmg:12,ash:35,spd:3.6,sc:1,col:0x45403a},
+{id:'h2',n:'Копейщик Виселиц',x:-44,z:-26,hp:85,dmg:15,ash:45,spd:3.8,sc:1.05,col:0x4c3f36},
+{id:'m1',n:'Болотный Скиталец',x:35,z:-18,hp:80,dmg:14,ash:45,spd:4.3,sc:1,col:0x2e4239},
+{id:'bm',n:'Страж Утопших Топей',x:48,z:-27,hp:210,dmg:22,ash:160,spd:3.9,sc:1.45,col:0x284740,boss:1,seal:'mire',w:1},
+{id:'a1',n:'Монах Пепла',x:-12,z:-50,hp:95,dmg:16,ash:55,spd:3.7,sc:1.05,col:0x3b3640},
+{id:'ba',n:'Настоятель Аббатства',x:-6,z:-58,hp:260,dmg:26,ash:210,spd:3.8,sc:1.55,col:0x4b2a2a,boss:1,seal:'abbey',w:2},
+{id:'b1',n:'Курганный Призрак',x:-42,z:-64,hp:110,dmg:18,ash:65,spd:4.1,sc:1.1,col:0x384352},
+{id:'bb',n:'Рыцарь Безымянного Кургана',x:-49,z:-72,hp:290,dmg:29,ash:240,spd:4,sc:1.55,col:0x303645,boss:1,seal:'barrow',a:2},
+{id:'bf',n:'Лорд Моргрейн, Пепельный Владыка',x:0,z:-98,hp:460,dmg:35,ash:600,spd:4.1,sc:1.85,col:0x5c181a,boss:1,fin:1}];
+function gy(x,z){let h=R.sin(x*.032)*R.cos(z*.035)*2.2+R.sin(x*.08+1.1)*R.sin(z*.075)*.75;
+let d=H(x,z-4);if(d<18)h*=R.min(1,R.max(0,(d-10)/8));
+d=H(x-44,z+24);if(d<26)h-=(1-d/26)*2.4;
+d=H(x+6,z+54);if(d<20)h=h*.25+1.4*(1-d/20);
+d=H(x,z+96);if(d<28)h=h*.2+3.4*(1-d/28);return h}
+/* ---- сцена ---- */
+const rd=new T.WebGLRenderer({antialias:true});rd.setPixelRatio(R.min(devicePixelRatio||1,2));rd.setSize(innerWidth,innerHeight);rd.outputEncoding=T.sRGBEncoding;rd.toneMapping=T.ACESFilmicToneMapping;rd.toneMappingExposure=1.1;rd.shadowMap.enabled=true;rd.shadowMap.type=T.PCFSoftShadowMap;document.body.appendChild(rd.domElement);
+const cv=rd.domElement,sc=new T.Scene();sc.background=new T.Color(0x121722);sc.fog=new T.FogExp2(0x121722,.014);
+const cam=new T.PerspectiveCamera(56,innerWidth/innerHeight,.2,500);
+sc.add(new T.HemisphereLight(0x5a6a8a,0x1b1714,.8));
+const moon=new T.DirectionalLight(0xa9bddb,1);moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);const sc2=moon.shadow.camera;sc2.near=5;sc2.far=140;sc2.left=sc2.bottom=-42;sc2.right=sc2.top=42;sc.add(moon,moon.target);
+const camp=new T.PointLight(0xff7d33,2.6,24,1.6);sc.add(camp);
+const sky=new T.Mesh(new T.SphereGeometry(300,16,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p;void main(){float h=clamp(normalize(p).y,0.,1.);gl_FragColor=vec4(mix(vec3(.13,.15,.22),vec3(.015,.02,.045),pow(h,.5)),1.);}'}));sc.add(sky);
+{const n=500,a=new Float32Array(n*3);for(let i=0;i<n;i++){const u=R.random()*PI*2,v=R.random()*1.4+.05;a[i*3]=R.cos(u)*R.cos(v)*280;a[i*3+1]=R.sin(v)*280;a[i*3+2]=R.sin(u)*R.cos(v)*280}
+const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3));sky.add(new T.Points(g,new T.PointsMaterial({color:0xdde6ff,size:1.7,sizeAttenuation:false,fog:false})));
+const m=new T.Mesh(new T.SphereGeometry(9,16,12),new T.MeshBasicMaterial({color:0xe3ebf8,fog:false}));m.position.set(130,150,-100);sky.add(m)}
+function ntex(r,g,b,rep){const c=document.createElement('canvas');c.width=c.height=128;const d=c.getContext('2d');d.fillStyle=`rgb(${r},${g},${b})`;d.fillRect(0,0,128,128);for(let i=0;i<1400;i++){const v=R.random()>.5?255:0;d.fillStyle=`rgba(${v},${v},${v},${R.random()*.12})`;d.fillRect(R.random()*128,R.random()*128,1+R.random()*4,1+R.random()*3)}const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);t.encoding=T.sRGBEncoding;return t}
+const mS=new T.MeshStandardMaterial({map:ntex(88,90,98,2),roughness:.9,metalness:.1}),mW=new T.MeshStandardMaterial({map:ntex(80,58,40,2),roughness:.9}),mI=new T.MeshStandardMaterial({color:0x3b3f47,roughness:.45,metalness:.8}),mB=new T.MeshStandardMaterial({color:0x8f7141,roughness:.4,metalness:.8});
+{const g=new T.PlaneGeometry(250,250,100,100);g.rotateX(-PI/2);const p=g.attributes.position,c=new Float32Array(p.count*3);
+for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,gy(x,z));const n=R.sin(x*.9)*R.sin(z*.8)*.04+R.sin(x*.21)*R.cos(z*.19)*.04;let r=.2+n,gg=.21+n,b=.16+n;
+if(H(x-44,z+24)<26){r=.1;gg=.17;b=.16}else if(H(x,z+96)<30||H(x+6,z+54)<22){r=.23;gg=.23;b=.26}else if(H(x,z-4)<14){r=.26;gg=.23;b=.18}
+c[i*3]=r;c[i*3+1]=gg;c[i*3+2]=b}
+g.setAttribute('color',new T.BufferAttribute(c,3));g.computeVertexNormals();const m=new T.Mesh(g,new T.MeshStandardMaterial({map:ntex(180,180,180,44),vertexColors:true,roughness:.95}));m.receiveShadow=true;sc.add(m)}
+const water=new T.Mesh(new T.CircleGeometry(25,32),new T.MeshStandardMaterial({color:0x0c1a1c,roughness:.15,metalness:.5,transparent:true,opacity:.88}));water.rotation.x=-PI/2;water.position.set(44,-.8,-24);sc.add(water);
+const col=[],fl=[];
+function box(w,h,d,x,z,m,y0,ry,solid){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,gy(x,z)+h/2+(y0||0),z);o.rotation.y=ry||0;o.castShadow=o.receiveShadow=true;sc.add(o);if(solid!==false)col.push({x,z,r:R.max(w,d)*.52});return o}
+function flame(x,z,y,s){const g=new T.Group();g.position.set(x,gy(x,z)+y,z);const mt=c=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false});
+const a=new T.Mesh(new T.ConeGeometry(.3*s,.9*s,7),mt(0xe66524));a.position.y=.45*s;const b=new T.Mesh(new T.ConeGeometry(.17*s,.6*s,6),mt(0xffc060));b.position.y=.35*s;g.add(a,b);sc.add(g);fl.push({g,s,ph:R.random()*6})}
+box(1.5,5.2,1.5,-3.5,-2.5,mS);box(1.5,5.2,1.5,3.5,-2.5,mS);box(8.6,1.2,1.6,0,-2.5,mS,4.8,0,false);box(4.8,.25,3.6,7.2,4.6,mW,3.1,0,false);box(1.4,1.3,1.4,8,4.4,mS);flame(8,4.4,1.3,.8);
+box(5.4,3.2,4.6,-46,-18,mW,0,.25);box(4.4,2.8,5,-37,-29,mS,0,-.35);box(.35,4.6,.35,-40,-22,mW);box(2.2,.28,.28,-39.1,-22,mW,4.3,0,false);
+for(let i=0;i<6;i++)box(2.2,.18,3.4,29+i*3.1,-21-i*1.1,mW,.35,-.35,false);
+for(let i=0;i<4;i++){box(1.5,7.2,1.5,-13,-46-i*6.2,mS);box(1.5,6.4-(i%2)*1.6,1.5,1,-46-i*6.2,mS)}
+box(15.5,1.4,1.8,-6,-66,mS,5.5,0,false);
+{const b=new T.Mesh(new T.CylinderGeometry(.65,1.35,1.9,12),mB);b.position.set(-4.5,gy(-4.5,-55)+.9,-55);b.rotation.z=1.15;b.castShadow=true;sc.add(b)}
+for(let i=0;i<9;i++){const a=i/9*PI*2;box(1.4,4.2+(i%3)*1.1,1.1,-46+R.cos(a)*11,-68+R.sin(a)*11,mS,0,a)}
+box(5.2,13.5,5.2,-7.2,-84,mS);box(5.2,13.5,5.2,7.2,-84,mS);box(19.5,2.8,4.4,0,-84,mS,10.5,0,false);
+const gate=new T.Mesh(new T.BoxGeometry(9.2,8.2,.45),mI);gate.position.set(0,gy(0,-84)+4.1,-84);sc.add(gate);
+box(4.4,2.2,3.6,0,-108,mS);box(1.8,4.6,1.2,0,-109,mI,1.6);
+SH.forEach(s=>{const r=new T.Mesh(new T.TorusGeometry(.9,.22,6,10),mS);r.rotation.x=PI/2;r.position.set(s.x,gy(s.x,s.z)+.14,s.z);sc.add(r);const w=new T.Mesh(new T.BoxGeometry(.09,1.6,.04),mI);w.position.set(s.x,gy(s.x,s.z)+.85,s.z);w.rotation.z=.16;sc.add(w);flame(s.x,s.z,.18,1.1)});
+{let sd=777;const rn=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;const pts=[];
+for(let i=0;i<150&&pts.length<110;i++){const x=(rn()-.5)*190,z=-120+rn()*150;if(H(x,z-4)<15||H(x-44,z+24)<22||H(x,z+96)<22||H(x+6,z+54)<16||H(x+46,z+68)<15)continue;pts.push([x,z,.85+rn()*.8])}
+const n=pts.length,tr=new T.InstancedMesh(new T.CylinderGeometry(.2,.35,3.4,6),mW,n),c1=new T.InstancedMesh(new T.ConeGeometry(2.1,2.6,7),new T.MeshStandardMaterial({color:0x1a2a20,roughness:.95}),n),c2=new T.InstancedMesh(new T.ConeGeometry(1.5,2.3,7),c1.material,n),c3=new T.InstancedMesh(new T.ConeGeometry(.9,2,7),c1.material,n),M=new T.Matrix4(),Q=new T.Quaternion(),V=new T.Vector3(),S=new T.Vector3();
+pts.forEach(([x,z,s],i)=>{const y=gy(x,z);S.set(s,s,s);[[tr,1.7],[c1,2.9],[c2,4.4],[c3,5.9]].forEach(([m,h])=>{M.compose(V.set(x,y+h*s,z),Q,S);m.setMatrixAt(i,M)});col.push({x,z,r:.55*s})});
+[tr,c1,c2,c3].forEach(m=>{m.castShadow=true;sc.add(m)});
+const gn=1500,gr=new T.InstancedMesh(new T.ConeGeometry(.09,.7,3),new T.MeshStandardMaterial({color:0x2c3f2a,roughness:1}),gn);
+for(let i=0;i<gn;i++){const x=(rn()-.5)*200,z=-118+rn()*140,s=.6+rn()*.9;M.compose(V.set(x,gy(x,z)+.3,z),Q,S.set(s,s,s));gr.setMatrixAt(i,M)}sc.add(gr)}
+const EM=1.5,emN=260,emP=new Float32Array(emN*3);for(let i=0;i<emN;i++){emP[i*3]=(R.random()-.5)*60;emP[i*3+1]=R.random()*12;emP[i*3+2]=(R.random()-.5)*60}
+const emG=new T.BufferGeometry();emG.setAttribute('position',new T.BufferAttribute(emP,3));const emb=new T.Points(emG,new T.PointsMaterial({color:0xff9a4a,size:.14,transparent:true,opacity:.8,blending:T.AdditiveBlending,depthWrite:false}));emb.frustumCulled=false;sc.add(emb);
+/* ---- персонажи ---- */
+function rig(cc,pc,s,shield,npc,eyes){const g=new T.Group(),mc=new T.MeshStandardMaterial({color:cc,roughness:.9,side:T.DoubleSide}),mp=new T.MeshStandardMaterial({color:pc,roughness:.45,metalness:.75});
+const m=(geo,mt,x,y,z,p)=>{const o=new T.Mesh(geo,mt);o.position.set(x,y,z);o.castShadow=true;(p||g).add(o);return o};
+m(new T.CylinderGeometry(.3,.25,.9,8),mp,0,1.2,0);m(new T.SphereGeometry(.23,10,10),npc?mc:mp,0,1.85,0);m(new T.CylinderGeometry(.27,.47,1.2,8,1,true),mc,0,.95,.14);
+if(eyes)[-.09,.09].forEach(x=>m(new T.SphereGeometry(.035,6,6),new T.MeshBasicMaterial({color:0xff5a2a}),x,1.88,-.2));
+const leg=x=>{const p=new T.Group();p.position.set(x,.8,0);m(new T.CylinderGeometry(.11,.09,.8,6),mp,0,-.4,0,p);g.add(p);return p},legL=leg(-.16),legR=leg(.16);
+const arm=x=>{const p=new T.Group();p.position.set(x,1.5,0);m(new T.CylinderGeometry(.1,.08,.65,6),mp,0,-.3,0,p);g.add(p);return p},armR=arm(.42),armL=arm(-.42);
+if(!npc){const b=m(new T.BoxGeometry(.08,1.45,.03),mI,0,-.78,-.52,armR);b.rotation.x=-PI*.42}
+if(shield)m(new T.BoxGeometry(.1,.78,.56),mB,-.1,-.34,-.18,armL);
+g.scale.setScalar(s);sc.add(g);return{g,armR,armL,legL,legR,mc}}
+const pl=rig(0x30333a,0x4c515c,1,true);
+const slash=new T.Mesh(new T.RingGeometry(1.1,2.5,18,1,-1.1,2.2),new T.MeshBasicMaterial({color:0xe3b974,side:T.DoubleSide,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}));slash.rotation.x=-PI/2;slash.position.y=1.1;pl.g.add(slash);
+NP.forEach(n=>{const r=rig(n.c,0x26262a,1,false,true);r.g.position.set(n.x,gy(n.x,n.z),n.z);r.g.rotation.y=n.id==='varek'?-.6:.5});
+/* ---- состояние ---- */
+const fresh=()=>({x:0,z:12,f:PI,cy:0,lvl:1,ash:40,hp:110,mh:110,st:100,ms:100,fp:60,mf:60,fl:4,mfl:4,kills:0,wi:0,ai:0,sh:['sh0'],last:'sh0',seals:{},flags:{},dead:{}});
+let S=fresh(),run=false,mode=null,dlgOn=false,E=[];
+const keys={},joy={x:0,y:0};
+let atkT=0,atkD=false,atkK='l',combo=0,dodT=0,ddx=0,ddz=0,guard=false,parT=0,runeCd=0,hit=0,shake=0,tS=0;
+const seals=()=>Object.keys(S.seals).length,done=()=>S.dead.bf;
+function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3200)}
+function dispose(o){o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material&&c.material.dispose)c.material.dispose()})}
+function spawn(){E.forEach(e=>{sc.remove(e.r.g);dispose(e.r.g)});E=[];
+EN.forEach(d=>{if(d.boss&&S.dead[d.id])return;const r=rig(d.col,0x353840,d.sc,!!d.boss,false,true),tl=new T.Mesh(new T.RingGeometry(.6,1.4,20),new T.MeshBasicMaterial({color:0xcc3333,side:T.DoubleSide,transparent:true,opacity:0}));tl.rotation.x=-PI/2;tl.position.y=.08;r.g.add(tl);
+const mp=d.boss?80:30;E.push({d,r,tl,x:d.x,z:d.z,hp:d.hp,mh:d.hp,ps:mp,mp,ai:'chase',t:0,cd:0,f:0,dead:false})})}
+const curW=()=>W[S.wi],curA=()=>A[S.ai];
+function objective(){if(!S.flags.met)return['Поговорите со Старцем Вареком у очага',-4.2,6.2];if(!S.seals.mire)return['Печать в Утопших Топях (восток)',48,-27];if(!S.seals.abbey)return['Печать в Аббатстве (север)',-6,-58];if(!S.seals.barrow)return['Печать в Кургане (северо-запад)',-49,-72];if(!done())return['Победите Лорда Моргрейна в Цитадели',0,-98];return['Взойдите на Пепельный Престол',0,-108]}
+/* ---- бой ---- */
+function res(x,z,r,oz){x=R.max(-92,R.min(92,x));z=R.max(-114,R.min(26,z));
+if(seals()<3&&R.abs(x)<6){if(oz>=-84&&z<-82.5)z=-82.5;else if(oz<-84&&z>-85.5)z=-85.5}
+for(const c of col){const dx=x-c.x,dz=z-c.z,d=H(dx,dz),m=c.r+r;if(d<m&&d>.001){x=c.x+dx/d*m;z=c.z+dz/d*m}}
+return[x,z]}
+function hurt(n,k){S.hp-=n;shake=.28;sfx(k||'hurt');if(S.hp<=0&&!mode){S.hp=0;defeat()}}
+function strike(e,d){if(d>2.6+e.d.sc*.7||dodT>0)return;
+if(parT>0){e.ai='stg';e.t=2.2;e.ps=0;hit=.09;shake=.35;sfx('parry');toast('ПАРИРОВАНИЕ! Бейте в ответ!')}
+else if(guard&&S.st>=14){S.st-=16;hurt(R.max(2,R.round(e.d.dmg*.2)),'block')}
+else hurt(R.max(4,e.d.dmg-R.round(curA()[1]*.55)))}
+function dmgE(e,d,p){if(e.dead)return;if(e.ai==='stg')d*=2.1;e.hp-=R.round(d);e.ps-=p;hit=.05;shake=R.max(shake,.15);sfx('hit');
+if(e.ps<=0&&e.ai!=='stg'){e.ai='stg';e.t=1.4;e.tl.material.opacity=0}
+if(e.hp<=0)die(e)}
+function die(e){e.dead=true;sc.remove(e.r.g);dispose(e.r.g);S.ash+=e.d.ash;S.kills++;const d=e.d;
+if(d.boss){S.dead[d.id]=1;if(d.seal){S.seals[d.seal]=1;toast(`Печать получена (${seals()}/3)`)}
+if(d.w!=null)S.wi=R.max(S.wi,d.w);if(d.a!=null)S.ai=R.max(S.ai,d.a);if(d.fin)toast('Лорд Моргрейн повержен. Идите к Престолу.');store.s(S)}}
+function aoe(cx,cz,r,d,p){E.forEach(e=>{if(!e.dead&&H(e.x-cx,e.z-cz)<=r)dmgE(e,d,p)})}
+const blocked=()=>!run||mode||dlgOn;
+function act(a,on){
+if(a==='guard'){if(on&&!guard&&!blocked())parT=.28;guard=on&&!blocked();return}
+if(!on||blocked())return;
+if(a==='light'&&atkT<=0&&dodT<=0&&S.st>=14){S.st-=14;atkK='l';combo=(combo+1)%3;atkT=.34;atkD=false;sfx('swing')}
+else if(a==='heavy'&&atkT<=0&&dodT<=0&&S.st>=26){S.st-=26;atkK='h';atkT=.52;atkD=false;sfx('heavy')}
+else if(a==='dodge'&&dodT<=0&&S.st>=20){S.st-=20;dodT=.32;ddx=R.sin(S.f);ddz=R.cos(S.f);sfx('dodge')}
+else if(a==='flask'&&S.fl>0&&S.hp<S.mh){S.fl--;S.hp=R.min(S.mh,S.hp+R.round(S.mh*.55));sfx('heal');toast('Пепельная роса восстановила силы')}
+else if((a==='lunge'||a==='sigil')&&runeCd<=0){const c=a==='lunge'?18:26;if(S.fp<c){toast('Недостаточно концентрации');return}S.fp-=c;runeCd=1.6;sfx('rune');const w=curW()[1];
+if(a==='lunge'){dodT=.22;ddx=R.sin(S.f)*1.45;ddz=R.cos(S.f)*1.45;aoe(S.x+R.sin(S.f)*2.4,S.z+R.cos(S.f)*2.4,3.2,w*1.6,40)}else{aoe(S.x,S.z,5.2,w*1.35,40);shake=.35}}
+else if(a==='use')interact()}
+/* ---- диалоги ---- */
+function dialogue(id){const g=(t,c)=>({t,c});
+if(id==='varek'){if(!S.flags.met)return g('Очнись, странник. Колокол Вальдмора умолк, а Завет треснул. Три Печати рассеяны по Топям, Аббатству и Кургану. Собери их — и врата Цитадели откроются.',[['Я принимаю клятву.',()=>{S.flags.met=1;toast('Задание: найдите 3 Печати')}],['Что с Лордом Моргрейном?',null,g('Он остался у Престола, чтобы удержать тьму, и сам стал её клинком. Завершить Завет сможет лишь равный ему.',[['Я иду немедленно.',()=>{S.flags.met=1}]])]]);
+if(seals()>=3)return g('Три Печати горят! Решётка Цитадели поднята. Возьми реликвию Хранителя и реши судьбу этих земель.',[['Принять Клинок Пепельного Завета.',()=>{if(S.wi<3){S.wi=3;toast('Получен Клинок Пепельного Завета')}}]]);
+return g(`Собрано Печатей: ${seals()} из 3. Страж в Топях на востоке, Настоятель в Аббатстве на севере, Рыцарь в Кургане на северо-западе. Отдыхай у костров.`,[['Благодарю, Старец.',()=>{}]])}
+if(id==='korvus')return g(S.ai>=1?'Парируй удар в последний миг — и враг раскроется для сокрушительного ответа.':'Горн почти остыл, но Бригантину Стража я выкую за 80 Пепла.',[...(S.ai<1?[['Выковать Бригантину (80 Пепла).',()=>{if(S.ash>=80){S.ash-=80;S.ai=1;toast('Получена Бригантина Стража')}else toast('Нужно 80 Пепла')}]]:[]),['Уйти.',()=>{}]]);
+if(id==='mara')return g('Туман пропитал наши колодцы. Против Стража болот не руби сплеча: используй перекат и круговую руну. Возьми травы, они усилят флягу.',[['Принять настой (+1 заряд фляги).',()=>{if(!S.flags.mara){S.flags.mara=1;S.mfl=5;S.fl=5;toast('Фляг стало 5')}}]]);
+return g('Своды Аббатства рухнули в ночь, когда Престол замолчал. Настоятель стережёт алтарь в глубине нефа. Победи его — и вторая Печать твоя.',[['Я упокою его дух.',()=>{}]])}
+function openDlg(npc,d){dlgOn=true;guard=false;$('dn').textContent=npc.n;$('dti').textContent=npc.t;$('dt').textContent='«'+d.t+'»';const b=$('dc');b.innerHTML='';
+d.c.forEach((c,i)=>{const x=document.createElement('button');x.textContent=(i+1)+'. '+c[0];x.onclick=()=>{if(c[1])c[1]();if(c[2])openDlg(npc,c[2]);else closeDlg()};b.appendChild(x)});
+$('dlg').style.display='block';speak(d.t,npc.p,npc.r)}
+function closeDlg(){dlgOn=false;$('dlg').style.display='none';hush()}
+/* ---- взаимодействие и меню ---- */
+function nearby(){if(done()&&H(S.x,S.z+108)<5.5)return{k:'throne',l:'Взойти на Пепельный Престол'};
+for(const n of NP)if(H(S.x-n.x,S.z-n.z)<4.2)return{k:'npc',o:n,l:'Поговорить: '+n.n};
+for(const s of SH)if(H(S.x-s.x,S.z-s.z)<4.2)return{k:'sh',o:s,l:'Отдохнуть: '+s.n}}
+function interact(){if(blocked())return;const n=nearby();if(!n)return;
+if(n.k==='throne')return ending();
+if(n.k==='npc')return openDlg(n.o,dialogue(n.o.id));
+if(!S.sh.includes(n.o.id))S.sh.push(n.o.id);S.last=n.o.id;S.hp=S.mh;S.st=S.ms;S.fp=S.mf;S.fl=S.mfl;spawn();store.s(S);sfx('shrine');toast('Отдых у костра: силы и фляги восстановлены')}
+function modal(t,b,btns){mode=mode||'x';guard=false;$('mt').textContent=t;$('mb').textContent=b;const a=$('ma');a.innerHTML='';btns.forEach(([l,f,r])=>{const x=document.createElement('button');x.textContent=l;if(r)x.className='r';x.onclick=f;a.appendChild(x)});$('mod').style.display='flex'}
+function closeMod(){mode=null;$('mod').style.display='none'}
+function pause(){mode='pause';const c=50+S.lvl*35;
+modal('ПАУЗА',`Уровень ${S.lvl} · Пепел ${S.ash} · Печати ${seals()}/3 · Урон ${curW()[1]+S.lvl*3} · Защита ${curA()[1]}`,[['Продолжить',closeMod,1],[`Повысить уровень (${c} Пепла)`,()=>{if(S.ash<c){toast(`Нужно ${c} Пепла`);return}S.ash-=c;S.lvl++;S.mh+=20;S.hp=S.mh;S.ms+=8;S.mf+=10;sfx('shrine');store.s(S);pause()}],
+...S.sh.map(id=>{const s=SH.find(x=>x.id===id);return['Переместиться: '+s.n,()=>{S.x=s.x;S.z=s.z+2.4;S.last=id;closeMod();sfx('shrine')}]}),
+['Сохранить',()=>{store.s(S);toast('Прогресс сохранён')}],['В главное меню',()=>{store.s(S);location.reload()}]])}
+function defeat(){modal('ВЫ ПАЛИ ВО МГЛЕ','Искра Завета ещё тлеет у последнего костра.',[['Возродиться у костра',()=>{const s=SH.find(x=>x.id===S.last)||SH[0];S.x=s.x;S.z=s.z+2.5;S.hp=S.mh;S.st=S.ms;S.fp=S.mf;S.fl=S.mfl;spawn();closeMod()},1]]);mode='dead'}
+function ending(){modal('ПЕПЕЛЬНЫЙ ПРЕСТОЛ','Лорд Моргрейн пал. Перед вами тлеет Корона Завета. Какой выбор завершит хронику Вальдмора?',[
+['Возжечь новый Завет',()=>fin('ВЕК НОВОГО ПЕПЛА','Туман отступил от Вальдмора, и на руинах Приюта вновь зазвучал колокол.')],
+['Разбить Печати навсегда',()=>fin('РАССВЕТ БЕЗ КЛЯТВ','Проклятие рассыпалось прахом, и смертные сами пишут свою судьбу.')],
+['Уйти во мрак Хранителем',()=>fin('ВЕЧНЫЙ СТРАЖ','Вы заняли трон теней и навеки запечатали разлом ценой собственного имени.')]]);mode='end'}
+function fin(t,b){speak(b,.78,.9);modal(t,b,[['Начать новое странствие',()=>{store.c();location.reload()},1]]);mode='end'}
+/* ---- ввод ---- */
+addEventListener('keydown',e=>{keys[e.code]=true;
+if(dlgOn&&e.key>='1'&&e.key<='4'){const b=document.querySelectorAll('#dc button')[+e.key-1];if(b)b.click();return}
+if(!run)return;
+if(e.code==='Escape'){if(dlgOn)closeDlg();else if(mode==='pause')closeMod();else if(!mode)pause();return}
+const m={KeyJ:'light',KeyK:'heavy',Space:'dodge',KeyH:'flask',KeyQ:'lunge',KeyR:'sigil',KeyE:'use'}[e.code];if(m){act(m,true);e.preventDefault()}
+if((e.code==='ShiftLeft'||e.code==='KeyL')&&!e.repeat)act('guard',true)});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code==='KeyL')act('guard',false)});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;guard=false});
+document.querySelectorAll('[data-a]').forEach(b=>{const a=b.dataset.a;b.addEventListener('pointerdown',e=>{e.preventDefault();act(a,true)});if(a==='guard')['pointerup','pointercancel','pointerleave'].forEach(v=>b.addEventListener(v,()=>act('guard',false)))});
+const jz=$('joy'),jk=$('jk');let jid=null;
+function jm(e){const r=jz.getBoundingClientRect();let dx=(e.clientX-r.left-r.width/2)/42,dy=(e.clientY-r.top-r.height/2)/42;const l=H(dx,dy);if(l>1){dx/=l;dy/=l}joy.x=dx;joy.y=dy;jk.style.transform=`translate(${dx*34}px,${dy*34}px)`}
+jz.addEventListener('pointerdown',e=>{jid=e.pointerId;jz.setPointerCapture(jid);jm(e)});
+jz.addEventListener('pointermove',e=>{if(e.pointerId===jid)jm(e)});
+['pointerup','pointercancel'].forEach(v=>jz.addEventListener(v,e=>{if(e.pointerId===jid){jid=null;joy.x=joy.y=0;jk.style.transform='none'}}));
+let cp=null,cx0=0;
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){if(e.button===0)act('light',true);if(e.button===2){cp=e.pointerId;cx0=e.clientX}}else if(cp===null&&e.clientX>innerWidth*.35){cp=e.pointerId;cx0=e.clientX}});
+addEventListener('pointermove',e=>{if(e.pointerId===cp){S.cy-=(e.clientX-cx0)*.006;cx0=e.clientX}});
+['pointerup','pointercancel'].forEach(v=>addEventListener(v,e=>{if(e.pointerId===cp)cp=null}));
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rd.setSize(innerWidth,innerHeight)});
+let touchOn=false;const setTouch=o=>{touchOn=o;$('touch').style.display=o?'block':'none';$('bt').textContent=o?'Сенсор: вкл':'Сенсор'};
+$('bt').onclick=()=>setTouch(!touchOn);$('bp').onclick=()=>{if(!run)return;if(dlgOn)closeDlg();else if(mode==='pause')closeMod();else if(!mode)pause()};
+$('bm').onclick=()=>{muted=!muted;if(mg)mg.gain.value=muted?0:.28;$('bm').textContent=muted?'Без звука':'Звук';if(muted)hush()};
+$('dx').onclick=closeDlg;$('dr').onclick=()=>spoken&&speak(...spoken);$('prompt').onclick=interact;
+function start(sv){ainit();S=sv?Object.assign(fresh(),sv):fresh();spawn();$('title').style.display='none';$('hud').style.display='block';run=true;mode=null;if('ontouchstart' in window||navigator.maxTouchPoints>0)setTouch(true);toast('Добро пожаловать в Вальдмор')}
+const sv=store.g();if(sv){$('bc').style.display='inline-block';$('bc').textContent=`Продолжить путь (ур. ${sv.lvl||1})`;$('bc').onclick=()=>start(sv)}
+$('bs').onclick=()=>start(null);
+/* ---- главный цикл ---- */
+let last=performance.now(),acc=0,walk=0;const nA=a=>((a+PI*3)%(PI*2))-PI;
+function step(now){requestAnimationFrame(step);const raw=R.min(.05,(now-last)/1000);last=now;tS=now*.001;
+fl.forEach(f=>{f.g.scale.set(f.s,f.s*(.9+R.sin(tS*9+f.ph)*.14),f.s)});
+{const p=emG.attributes.position,cx=run?S.x:0,cz=run?S.z:4;for(let i=0;i<emN;i++){let y=p.getY(i)+raw*(.6+(i%5)*.15);if(y>12){y=0;p.setX(i,cx+(R.random()-.5)*60);p.setZ(i,cz+(R.random()-.5)*60)}p.setY(i,y);p.setX(i,p.getX(i)+R.sin(tS+i)*raw*.4)}p.needsUpdate=true}
+sky.position.copy(cam.position);
+if(!run){cam.position.set(R.sin(tS*.12)*14,7.5,16+R.cos(tS*.12)*5);cam.lookAt(0,2,-6);rd.render(sc,cam);return}
+if(mode||dlgOn){rd.render(sc,cam);return}
+if(hit>0){hit-=raw;rd.render(sc,cam);return}
+const dt=raw;
+gate.position.y+=(gy(0,-84)+(seals()>=3?11.2:4.1)-gate.position.y)*R.min(1,dt*2.5);
+if(keys.ArrowLeft)S.cy+=2.1*dt;if(keys.ArrowRight)S.cy-=2.1*dt;
+if(parT>0)parT-=dt;if(runeCd>0)runeCd-=dt;if(shake>0)shake=R.max(0,shake-dt*1.4);
+if(atkT<=0&&dodT<=0){S.st=R.min(S.ms,S.st+(guard?11:28)*dt);S.fp=R.min(S.mf,S.fp+4.5*dt)}
+let ix=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,iz=(keys.KeyS?1:0)-(keys.KeyW?1:0)+joy.y;const il=H(ix,iz);
+if(dodT>0){dodT-=dt;[S.x,S.z]=res(S.x+ddx*11.5*dt,S.z+ddz*11.5*dt,.55,S.z);pl.g.rotation.x=R.sin(R.max(0,dodT)/.32*PI)*.65}
+else{pl.g.rotation.x=0;
+if(il>.08&&atkT<=.1){ix/=R.max(1,il);iz/=R.max(1,il);const s=R.sin(S.cy),c=R.cos(S.cy),wx=ix*c+iz*s,wz=-ix*s+iz*c,sp=guard?3.2:6.4;[S.x,S.z]=res(S.x+wx*sp*dt,S.z+wz*sp*dt,.55,S.z);S.f=R.atan2(wx,wz);walk+=dt*10;pl.legL.rotation.x=R.sin(walk)*.55;pl.legR.rotation.x=-R.sin(walk)*.55}
+else{pl.legL.rotation.x*=.82;pl.legR.rotation.x*=.82}}
+if(atkT>0){atkT-=dt;const p=1-R.max(0,atkT/(atkK==='h'?.52:.34));pl.armR.rotation.x=-1.6+R.sin(p*PI)*2.5;slash.material.opacity=R.sin(p*PI)*.6;slash.rotation.z=p*1.4;
+if(!atkD&&p>.38){atkD=true;const w=curW(),fx=R.sin(S.f),fz=R.cos(S.f),d=(w[1]+S.lvl*3)*(atkK==='h'?1.55:combo===2?1.25:1);
+E.forEach(e=>{if(e.dead)return;const dx=e.x-S.x,dz=e.z-S.z,di=H(dx,dz);if(di<=w[2]+e.d.sc*.65&&(dx*fx+dz*fz)/(di||1)>.15)dmgE(e,d,atkK==='h'?30:12)})}}
+else{pl.armR.rotation.x=0;slash.material.opacity=0}
+pl.armL.rotation.x=guard?-1.05:0;
+pl.g.position.set(S.x,gy(S.x,S.z),S.z);pl.g.rotation.y=S.f+PI;
+let boss=null;
+E.forEach(e=>{if(e.dead)return;const dx=S.x-e.x,dz=S.z-e.z,di=H(dx,dz);if(e.d.boss&&di<24)boss=e;e.cd-=dt;
+if(e.ai==='stg'){e.t-=dt;e.r.g.rotation.z=R.sin(tS*24)*.12;e.tl.material.opacity=0;if(e.t<=0){e.ai='chase';e.r.g.rotation.z=0;e.ps=e.mp}}
+else if(e.ai==='wind'){e.t-=dt;e.tl.material.opacity=.7;e.r.armR.rotation.x=-2;if(e.t<=0){e.ai='rec';e.t=.65;e.cd=e.d.boss?1.2:1.6;e.tl.material.opacity=0;e.r.armR.rotation.x=.9;strike(e,di)}}
+else if(e.ai==='rec'){e.t-=dt;e.r.armR.rotation.x*=.9;if(e.t<=0)e.ai='chase'}
+else if(di<(e.d.boss?22:15)){e.f=R.atan2(dx,dz);if(di<=2.3+e.d.sc*.55&&e.cd<=0){e.ai='wind';e.t=e.d.boss?.62:.52}else if(di>2){[e.x,e.z]=res(e.x+dx/di*e.d.spd*dt,e.z+dz/di*e.d.spd*dt,.55*e.d.sc,e.z)}}
+else{const hx=e.d.x-e.x,hz=e.d.z-e.z,hd=H(hx,hz);if(hd>1){[e.x,e.z]=res(e.x+hx/hd*e.d.spd*.6*dt,e.z+hz/hd*e.d.spd*.6*dt,.55*e.d.sc,e.z);e.f=R.atan2(-hx,-hz)}else e.hp=R.min(e.mh,e.hp+dt*8)}
+e.r.g.position.set(e.x,gy(e.x,e.z),e.z);e.r.g.rotation.y=e.f+PI});
+const cd=7.4,cx=S.x+R.sin(S.cy)*cd+(R.random()-.5)*shake,cz=S.z+R.cos(S.cy)*cd+(R.random()-.5)*shake,cy=R.max(gy(cx,cz)+1.4,gy(S.x,S.z)+3.9);
+cam.position.lerp(new T.Vector3(cx,cy,cz),R.min(1,dt*8));cam.lookAt(S.x,gy(S.x,S.z)+1.55,S.z);
+moon.position.set(S.x+35,58,S.z+28);moon.target.position.set(S.x,0,S.z);
+let ns=SH[0],nd=1e9;SH.forEach(s=>{const d=H(S.x-s.x,S.z-s.z);if(d<nd){nd=d;ns=s}});camp.position.set(ns.x,gy(ns.x,ns.z)+1.3,ns.z);camp.intensity=2.4+R.sin(tS*11)*.4;
+acc+=dt;if(acc>=.1){acc=0;
+$('lv').textContent=S.lvl;$('ash').textContent='Пепел '+S.ash;$('bh').style.width=S.hp/S.mh*100+'%';$('bst').style.width=S.st/S.ms*100+'%';$('bf').style.width=S.fp/S.mf*100+'%';
+$('wp').textContent=`${curW()[0]} · фляги ${S.fl}/${S.mfl}`;
+const rg=RG.find(r=>H(S.x-r[1],S.z-r[2])<r[3])||RG[0],ob=objective();
+$('q').textContent=`${ob[0]} (${R.round(H(ob[1]-S.x,ob[2]-S.z))} м)`;$('rg').textContent=`${rg[0]} · Печати ${seals()}/3`;
+let h='';[['С',0],['В',PI/2],['Ю',PI],['З',-PI/2]].forEach(([l,a])=>{const df=nA(a+S.cy);if(R.abs(df)<1.35)h+=`<span style="position:absolute;left:${50+df/1.35*46}%;transform:translateX(-50%)">${l}</span>`});
+const qd=nA(R.atan2(ob[1]-S.x,-(ob[2]-S.z))+S.cy);h+=`<span style="position:absolute;left:${R.max(4,R.min(96,50+qd/1.35*46))}%;color:#e5b85c;transform:translateX(-50%)">◆</span>`;$('cmp').style.cssText='position:relative;height:22px;line-height:22px;overflow:hidden';$('cmp').innerHTML=h;
+const b=$('boss');if(boss){b.style.display='block';$('bn').textContent=boss.d.n;$('bb').style.width=R.max(0,boss.hp)/boss.mh*100+'%'}else b.style.display='none';
+const n=nearby(),pr=$('prompt');if(n){pr.textContent='[E] '+n.l;pr.style.display='block'}else pr.style.display='none'}
+rd.render(sc,cam)}
+requestAnimationFrame(step);
+})();
+</script></body></html>
